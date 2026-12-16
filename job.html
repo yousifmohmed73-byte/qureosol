@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}متابعة التنفيذ — QUREO SOLVER{% endblock %}
+{% block content %}
+
+<section class="card">
+  <div class="row between">
+    <h1>متابعة التنفيذ</h1>
+    <button class="btn danger" id="stop-btn">إيقاف</button>
+  </div>
+  <p class="muted">الصف: {{ GRADE_LABELS.get(job['grade'], job['grade']) }} · الحالة: <b id="status-label">{{ job['status'] }}</b></p>
+
+  <div class="progress"><div class="bar" id="bar" style="width: {{ job['percent'] }}%"></div></div>
+  <div class="row between small muted">
+    <span id="stage-label">{{ STAGES.get(job['stage'], job['stage']) }}</span>
+    <span id="counter">{{ job['solved'] }}/{{ job['total'] }} نشاط</span>
+  </div>
+
+  <div id="error-box" class="alert hidden"></div>
+
+  <div class="stages" id="stages">
+    {% for key, label in STAGES.items() %}
+      {% if key not in ('error',) %}
+      <span class="stage" data-stage="{{ key }}">{{ label }}</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>سجل التنفيذ</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+  <section class="card">
+    <h2>النتائج التفصيلية</h2>
+    <div class="table-wrap">
+      <table class="table" id="items">
+        <thead><tr><th>الكورس</th><th>الدرس</th><th>النشاط</th><th>الحالة</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const JOB = "{{ job['id'] }}";
+let after = 0, done = false;
+
+function markStage(stage){
+  document.querySelectorAll('.stage').forEach(el => {
+    el.classList.toggle('active', el.dataset.stage === stage);
+  });
+}
+
+async function poll(){
+  if (done) return;
+  try{
+    const res = await fetch(`/api/job/${JOB}?after=${after}&items=1`);
+    const data = await res.json();
+    if (!data.ok) return;
+    const j = data.job;
+    document.getElementById('bar').style.width = j.percent + '%';
+    document.getElementById('stage-label').textContent = j.stage_label || j.stage;
+    document.getElementById('status-label').textContent = j.status;
+    document.getElementById('counter').textContent = `${j.solved}/${j.total} نشاط`;
+    markStage(j.stage);
+
+    const log = document.getElementById('log');
+    data.events.forEach(ev => {
+      after = Math.max(after, ev.id);
+      const li = document.createElement('li');
+      li.className = 'lvl-' + ev.level;
+      li.textContent = ev.message;
+      log.appendChild(li);
+    });
+    log.scrollTop = log.scrollHeight;
+
+    if (data.items && data.items.length){
+      const tb = document.querySelector('#items tbody');
+      tb.innerHTML = '';
+      data.items.forEach(it => {
+        const tr = document.createElement('tr');
+        tr.className = 'item-' + it.status;
+        tr.innerHTML = `<td>${esc(it.course)}</td><td>${esc(it.lesson)}</td><td>${esc(it.title)}</td>
+                        <td><span class="badge ${it.status}">${it.status}</span></td>`;
+        tb.appendChild(tr);
+      });
+    }
+
+    if (j.error){
+      const box = document.getElementById('error-box');
+      box.textContent = j.error;
+      box.classList.remove('hidden');
+    }
+
+    if (['done','failed','stopped'].includes(j.status)){
+      done = true;
+      document.getElementById('stop-btn').disabled = true;
+      return;
+    }
+  }catch(e){}
+  setTimeout(poll, 1500);
+}
+function esc(s){ return (s||'').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+document.getElementById('stop-btn').addEventListener('click', async () => {
+  document.getElementById('stop-btn').disabled = true;
+  await fetch(`/api/stop/${JOB}`, {method:'POST'});
+});
+
+poll();
+</script>
+{% endblock %}

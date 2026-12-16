@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}إعداد الاتصال — QUREO SOLVER{% endblock %}
+{% block content %}
+
+<section class="card">
+  <h1>إعداد الاتصال بالمنصة</h1>
+  <p class="muted">
+    المحرك مش بيخمّن مسارات المنصة. أسهل وأضمن طريقة: تفتح منصة QUREO في المتصفح، تدخل
+    بحسابك، تلف على الكورسات والدرس، وتصدّر ملف <b>HAR</b> (F12 → Network → زر التصدير/Download).
+    الملف ده فيه الطلبات الحقيقية بالمسارات وأسماء الحقول والتوكن — اللي بندوّر عليه بالظبط.
+  </p>
+  <div class="row gap">
+    <span class="pill">الرابط الحالي: {{ settings.base_url or 'غير مضبوط' }}</span>
+    <span class="pill">جلسة محفوظة: {{ 'أيوة' if has_session else 'لأ' }}</span>
+    <span class="pill">مسارات دخول مثبتة: {{ login_routes | length }}</span>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>1) استيراد HAR</h2>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">
+      <label>ملف HAR
+        <input type="file" name="har" accept=".har,.json" required>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="apply" value="1" checked>
+        ثبّت النتائج على طول (رابط المنصة + مسار الدخول + المسارات + الجلسة)
+      </label>
+      <button class="btn primary" type="submit">حلّل وثبّت</button>
+    </form>
+    <p class="muted small">
+      الاستيراد بيحفظ عيّنات الاستجابات الحقيقية في <code>samples/</code>، وبيثبت
+      <code>data/routes.json</code> و <code>data/login_routes.json</code> و <code>data/session.json</code>.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>2) اختبار الاتصال</h2>
+    <p class="muted small">بعد تثبيت المسارات، جرّب دخول حقيقي واقرأ الكورسات قبل ما تشغّل الحل.</p>
+    <form id="test-form">
+      <label>كود الطالب <input name="code" required></label>
+      <label>كلمة المرور <input name="password" type="password" required></label>
+      <button class="btn" type="submit">اختبر الاتصال</button>
+    </form>
+    <div id="test-out" class="muted small" style="margin-top:10px"></div>
+  </section>
+</div>
+
+{% if report %}
+<section class="card">
+  <h2>تقرير التحليل</h2>
+  <div class="row gap">
+    <span class="pill">طلبات: {{ report.entries }}</span>
+    <span class="pill">الرابط: {{ report.base_url or '—' }}</span>
+    <span class="pill">عيّنات: {{ report.samples_saved }}</span>
+  </div>
+
+  {% if report.login %}
+    <h3>مسار الدخول الحقيقي</h3>
+    <p class="mono small">{{ report.login.method }} {{ report.login.path }} — حقول:
+      {{ report.login.fields | join(', ') }} ({{ report.login.encode }})</p>
+  {% else %}
+    <div class="alert">مفيش طلب دخول في الملف — سجّل خروج ودخول تاني وانت بتسجّل الشبكة.</div>
+  {% endif %}
+
+  <h3>المسارات المكتشفة</h3>
+  <table class="table">
+    <thead><tr><th>النوع</th><th>المسار</th></tr></thead>
+    <tbody>
+      {% for key, paths in report.routes.items() %}
+        {% for p in paths %}
+          <tr><td class="mono">{{ key }}</td><td class="mono">{{ p }}</td></tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if report.detected %}
+  <h3>الكيانات المستخرجة من الاستجابات الفعلية</h3>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>المسار</th><th>النوع</th><th>الحالة</th><th>عدد العناصر</th></tr></thead>
+      <tbody>
+        {% for d in report.detected %}
+        <tr><td class="mono">{{ d.path }}</td><td>{{ d.kind }}</td>
+            <td>{{ d.status }}</td><td>{{ d.items }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% for n in report.notes %}<div class="alert">{{ n }}</div>{% endfor %}
+
+  {% if applied %}
+  <div class="alert ok">تم التثبيت: رابط={{ applied.base_url or '—' }} · مسار دخول={{ applied.login_routes }} · جلسة={{ 'أيوة' if applied.session else 'لأ' }}</div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>المسارات المثبتة حاليًا</h2>
+  {% if routes or login_routes %}
+  <table class="table">
+    <thead><tr><th>المفتاح</th><th>المسارات</th></tr></thead>
+    <tbody>
+      {% if login_routes %}
+      <tr><td class="mono">login</td>
+          <td class="mono">{% for r in login_routes %}{{ r.method }} {{ r.path }} {% endfor %}</td></tr>
+      {% endif %}
+      {% for key, paths in routes.items() %}
+      <tr><td class="mono">{{ key }}</td><td class="mono">{{ paths | join(' · ') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">لسه مفيش مسارات مثبتة — استورد HAR الأول.</p>
+  {% endif %}
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('test-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, out = document.getElementById('test-out');
+  out.textContent = 'بختبر...';
+  const res = await fetch('/api/connect/test', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: f.code.value.trim(), password: f.password.value})
+  });
+  const d = await res.json();
+  if (!d.ok) { out.textContent = '✗ ' + (d.error || 'فشل'); return; }
+  out.innerHTML = `✓ دخول ناجح (${d.reused_session ? 'جلسة محفوظة' : 'دخول جديد'}) — ` +
+    `الحساب: ${(d.user && d.user.name) || '—'} · كورسات: ${d.courses_count}<br>` +
+    d.courses.slice(0, 12).map(c => `• ${c.title}`).join('<br>');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}بنك الإجابات — QUREO SOLVER{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('add-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const res = await fetch('/api/answers/add', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({activity_id: f.activity_id.value.trim(), value: f.value.value,
+                          kind: f.kind.value})
+  });
+  const d = await res.json();
+  document.getElementById('add-msg').textContent =
+    d.ok ? `تمت الإضافة ✓ (${d.count})` : (d.error || 'فشل');
+  if (d.ok) setTimeout(() => location.reload(), 700);
+});
+</script>
+{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>بنك الإجابات</h1>
+  <p class="muted">الإجابات اللي المنصة أكّدت صحتها بتتسجل هنا تلقائيًا بعد أول تسليم ناجح، وبعدها المحرك يستخدمها فورًا في نفس الأسئلة.</p>
+  <div class="row gap">
+    <span class="pill">بالمُعرّف: {{ stats.by_activity }}</span>
+    <span class="pill">بالبصمة: {{ stats.by_fingerprint }}</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>إضافة إجابة يدويًا</h2>
+  <p class="muted small">لو عندك إجابة مؤكدة لنشاط معيّن، حطها هنا بمُعرّف النشاط — المحرك هيستخدمها على طول.</p>
+  <form id="add-form" class="row gap">
+    <label>مُعرّف النشاط <input name="activity_id" required></label>
+    <label>الإجابة <input name="value" required></label>
+    <label>النوع
+      <select name="kind">
+        <option value="choice">اختيار</option>
+        <option value="text">نص/كود</option>
+        <option value="raw">خام</option>
+      </select>
+    </label>
+    <button class="btn" type="submit">أضف</button>
+    <span id="add-msg" class="muted small"></span>
+  </form>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>بمُعرّف النشاط</h2>
+    {% if bank.by_activity %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>النشاط</th><th>الإجابة</th><th>المصدر</th></tr></thead>
+        <tbody>
+        {% for k, v in bank.by_activity.items() %}
+          <tr><td class="mono">{{ k }}</td><td class="mono">{{ v.value }}</td><td>{{ v.source }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">فاضي لسه.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>ببصمة السؤال</h2>
+    {% if bank.by_fingerprint %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>السؤال</th><th>الإجابة</th></tr></thead>
+        <tbody>
+        {% for k, v in bank.by_fingerprint.items() %}
+          <tr><td>{{ (v.prompt or '')[:80] }}</td><td class="mono">{{ v.value }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">فاضي لسه — أول ما تحل أسئلة هيتعبّى تلقائيًا.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

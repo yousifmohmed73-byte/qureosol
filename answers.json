@@ -1,0 +1,5 @@
+{
+  "_note": "بنك الإجابات — بيتعبّى تلقائيًا بعد أول تسليم ناجح. تقدر تضيف يدويًا: by_activity[<activity_id>] = {\"value\": ..., \"kind\": \"choice\"}",
+  "by_activity": {},
+  "by_fingerprint": {}
+}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}لوحة التحكم — QUREO SOLVER{% endblock %}
+{% block content %}
+
+<div class="grid">
+  <section class="card">
+    <h1>ابدأ الحل</h1>
+    <p class="muted">اختار الصف، اكتب كود الطالب وكلمة المرور، واضغط «ابدأ الحل». المحرك يدخل بنفسه ويقرأ كورسات الحساب ويحل اللي يقدر عليه.</p>
+
+    <div id="msg" class="alert hidden"></div>
+
+    <form id="solve-form" autocomplete="off">
+      <div class="grade-pick">
+        <label class="grade-opt">
+          <input type="radio" name="grade" value="1" {% if user['grade'] == '1' %}checked{% endif %}>
+          <span><b>أولى ثانوي</b><small>الصف الأول الثانوي</small></span>
+        </label>
+        <label class="grade-opt">
+          <input type="radio" name="grade" value="2" {% if user['grade'] == '2' %}checked{% endif %}>
+          <span><b>ثانية ثانوي</b><small>الصف الثاني الثانوي</small></span>
+        </label>
+      </div>
+
+      <label>كود الطالب
+        <input name="code" placeholder="كود الدخول على منصة QUREO" required>
+      </label>
+      <label>كلمة المرور
+        <input name="password" type="password" placeholder="كلمة مرور المنصة" required>
+      </label>
+
+      <div class="row">
+        <button class="btn primary big" type="submit" id="start-btn">ابدأ الحل</button>
+        <span class="muted small">التكلفة: {{ cost }} نقطة · رصيدك: <b id="credits">{{ user['credits'] }}</b></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>إعدادات الاتصال</h2>
+    <p class="muted small">رابط المنصة اللي بتدخل منه فعليًا. لو مش مضبوط، الحل مش هيشتغل.</p>
+    <form id="settings-form">
+      <label>رابط منصة QUREO
+        <input name="base_url" value="{{ settings.base_url }}" placeholder="https://...">
+      </label>
+      <div class="row gap">
+        <label class="short">المهلة (ثانية)
+          <input name="timeout" type="number" min="5" max="120" value="{{ settings.timeout }}">
+        </label>
+        <label class="short">فاصل بين الطلبات
+          <input name="delay_between_requests" type="number" step="0.1" min="0" max="5" value="{{ settings.delay_between_requests }}">
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="save_samples" {% if settings.save_samples %}checked{% endif %}>
+        حفظ الاستجابات الحقيقية في samples/ (مهم لتثبيت المسارات)
+      </label>
+      <button class="btn" type="submit">حفظ الإعدادات</button>
+      <span id="settings-msg" class="muted small"></span>
+    </form>
+    <p class="muted small">بنك الإجابات: {{ bank.by_activity }} بالمُعرّف · {{ bank.by_fingerprint }} بالبصمة.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>عملياتك</h2>
+  {% if active %}<p class="muted small">عندك {{ active }} عملية شغالة.</p>{% endif %}
+  {% if jobs %}
+  <table class="table">
+    <thead><tr><th>الوقت</th><th>الصف</th><th>الحالة</th><th>التقدم</th><th></th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+      <tr>
+        <td class="mono">{{ j['created_at'] | int | datetimeformat }}</td>
+        <td>{{ GRADE_LABELS.get(j['grade'], j['grade']) }}</td>
+        <td><span class="badge {{ j['status'] }}">{{ j['status'] }}</span></td>
+        <td>{{ j['percent'] }}% — {{ j['solved'] }}/{{ j['total'] }}</td>
+        <td><a class="btn tiny" href="{{ url_for('job_page', job_id=j['id']) }}">تفاصيل</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">مفيش عمليات لسه.</p>
+  {% endif %}
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showMsg(text, ok=false){
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.className = 'alert' + (ok ? ' ok' : '');
+  el.classList.remove('hidden');
+}
+
+document.getElementById('solve-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = document.getElementById('start-btn');
+  const grade = (f.querySelector('input[name=grade]:checked') || {}).value;
+  btn.disabled = true; btn.textContent = 'جاري البدء...';
+  try {
+    const res = await fetch('/api/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({grade, code: f.code.value.trim(), password: f.password.value})
+    });
+    const data = await res.json();
+    if (!data.ok) { showMsg(data.error || 'تعذّر البدء'); btn.disabled = false; btn.textContent = 'ابدأ الحل'; return; }
+    if (typeof data.credits === 'number') document.getElementById('credits').textContent = data.credits;
+    window.location.href = data.url;
+  } catch (err) {
+    showMsg('خطأ في الاتصال بالسيرفر');
+    btn.disabled = false; btn.textContent = 'ابدأ الحل';
+  }
+});
+
+document.getElementById('settings-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const payload = {
+    base_url: f.base_url.value.trim(),
+    timeout: f.timeout.value,
+    delay_between_requests: f.delay_between_requests.value,
+    save_samples: f.save_samples.checked
+  };
+  const res = await fetch('/api/settings', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  document.getElementById('settings-msg').textContent = data.ok ? 'تم الحفظ ✓' : 'فشل الحفظ';
+});
+</script>
+{% endblock %}

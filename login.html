@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}دخول — QUREO SOLVER{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>تسجيل الدخول</h1>
+  <p class="muted">ادخل على حسابك في الموقع.</p>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label>اسم المستخدم
+      <input name="username" autocomplete="username" required>
+    </label>
+    <label>كلمة المرور
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn primary" type="submit">دخول</button>
+  </form>
+  <p class="muted small">مالكش حساب؟ <a href="{{ url_for('register') }}">اعمل حساب جديد</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QUREO SOLVER{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('dashboard') }}">QUREO <span>SOLVER</span></a>
+  <nav>
+    {% if user %}
+      <span class="pill">النقاط: {{ user['credits'] }}</span>
+      <a href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+      <a href="{{ url_for('connect') }}">إعداد الاتصال</a>
+      <a href="{{ url_for('answers_page') }}">بنك الإجابات</a>
+      <a class="danger" href="{{ url_for('logout') }}">خروج</a>
+    {% else %}
+      <a href="{{ url_for('login') }}">دخول</a>
+      <a href="{{ url_for('register') }}">حساب جديد</a>
+    {% endif %}
+  </nav>
+</header>
+<main class="wrap">
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">QUREO SOLVER — محرك حل تلقائي · أولى وثانية ثانوي</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

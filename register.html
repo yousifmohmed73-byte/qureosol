@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}حساب جديد — QUREO SOLVER{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>حساب جديد</h1>
+  <p class="muted">بتحصل على 20 نقطة مجانًا عند التسجيل.</p>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label>اسم المستخدم
+      <input name="username" autocomplete="username" required minlength="3">
+    </label>
+    <label>كلمة المرور
+      <input name="password" type="password" autocomplete="new-password" required minlength="6">
+    </label>
+    <button class="btn primary" type="submit">إنشاء الحساب</button>
+  </form>
+  <p class="muted small">عندك حساب؟ <a href="{{ url_for('login') }}">دخول</a></p>
+</div>
+{% endblock %}
